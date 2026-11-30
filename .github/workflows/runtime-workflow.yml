@@ -1,0 +1,96 @@
+name: VETRA runtime coordinator
+
+run-name: VETRA runtime operation
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Signed automatic event or owner-confirmed manual review
+        required: true
+        type: choice
+        options: [event, manual-review]
+      request_id:
+        description: Opaque broker request identifier
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: vetra-runtime-${{ inputs.request_id }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate opaque request identifier
+        env:
+          REQUEST_ID: ${{ inputs.request_id }}
+        run: printf '%s' "$REQUEST_ID" | grep -Eiq '^[0-9a-f-]{16,80}$'
+
+  privileged:
+    needs: preflight
+    # The server-side environment rule is the security boundary. Configure
+    # vetra-runtime to allow only refs/heads/main and disable bypass.
+    environment:
+      name: vetra-runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VETRA_MODE: ${{ inputs.mode }}
+      VETRA_ATTEMPT_ID: ${{ inputs.request_id }}
+      VETRA_RUNTIME_URL: ${{ vars.VETRA_RUNTIME_URL }}
+      VETRA_OIDC_AUDIENCE: ${{ vars.VETRA_OIDC_AUDIENCE }}
+      VETRA_CONFIG: configs/synthetic-qualification.json
+      VETRA_LEDGER_REPO: ${{ vars.VETRA_LEDGER_REPOSITORY }}
+      VETRA_BUDGET_BACKEND: broker
+      # Pinned in reviewed source; never accept this through workflow input.
+      VETRA_SOURCE_SHA: 07defa4373f0611bc969785c11fd2b6c3bb0c281
+      VETRA_SOURCE_REPOSITORY: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
+      VETRA_ENABLE_PUBLICATION: "false"
+      VETRA_ENABLE_REMEDIATION: "false"
+      VETRA_ENABLE_MERGE: "false"
+    steps:
+      - name: Checkout the exact approved private source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
+          ref: 07defa4373f0611bc969785c11fd2b6c3bb0c281
+          persist-credentials: false
+          token: ${{ secrets.VETRA_SOURCE_READ_TOKEN }}
+      - name: Establish broker session
+        # Keep stdout so GitHub processes ::add-mask:: before later steps.
+        # The broker emits no session value except through the masking command.
+        run: python -c "from vetra.runtime_broker import bootstrap_session; bootstrap_session()" 2>/tmp/vetra-session-error
+      - name: Execute coordinator without emitting private output
+        id: execute
+        continue-on-error: true
+        run: |
+          set +e
+          python -m pip install '.[coordinator]' >/dev/null 2>/tmp/vetra-install-error
+          install_rc=$?
+          if [ "$install_rc" -eq 0 ] && [ "$VETRA_MODE" = "event" ]; then
+            vetra-coordinator-once event >/dev/null 2>/tmp/vetra-run-error
+            run_rc=$?
+          elif [ "$install_rc" -eq 0 ] && [ "$VETRA_MODE" = "manual-review" ]; then
+            vetra-coordinator-once manual-review >/dev/null 2>/tmp/vetra-run-error
+            run_rc=$?
+          else
+            run_rc=$install_rc
+          fi
+          rm -f /tmp/vetra-session-error /tmp/vetra-install-error /tmp/vetra-run-error
+          exit "$run_rc"
+      - name: Return opaque completion status
+        if: always()
+        run: |
+          status=success
+          if [ "${{ steps.execute.outcome }}" != "success" ]; then status=failure; fi
+          python -c "from vetra.coordinator_once import callback; callback('$status')" >/dev/null 2>/dev/null
+      - name: Fail the run without exposing private diagnostics
+        if: steps.execute.outcome != 'success'
+        run: exit 1
