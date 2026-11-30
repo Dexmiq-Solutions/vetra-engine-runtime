@@ -1,0 +1,29 @@
+name: VETRA runtime environment canary
+
+run-name: VETRA environment canary
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    environment:
+      name: vetra-runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Mask and validate harmless canary only
+        env:
+          CANARY: ${{ secrets.VETRA_CANARY_VALUE }}
+        run: |
+          if [ -z "$CANARY" ]; then exit 1; fi
+          printf '::add-mask::%s\n' "$CANARY"
+          test "${#CANARY}" -ge 16
+          echo 'VETRA_CANARY_ADMITTED=true'
+      - name: Confirm no artifact path exists
+        run: |
+          test ! -e "$RUNNER_TEMP/vetra-private-output"
+          echo 'VETRA_CANARY_NO_ARTIFACT=true'
