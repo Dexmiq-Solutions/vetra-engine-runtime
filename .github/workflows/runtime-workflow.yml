@@ -46,21 +46,21 @@ jobs:
       VETRA_ATTEMPT_ID: ${{ inputs.request_id }}
       VETRA_RUNTIME_URL: ${{ vars.VETRA_RUNTIME_URL }}
       VETRA_OIDC_AUDIENCE: ${{ vars.VETRA_OIDC_AUDIENCE }}
-      VETRA_CONFIG: configs/synthetic-qualification.json
-      VETRA_LEDGER_REPO: ${{ vars.VETRA_LEDGER_REPOSITORY }}
+      VETRA_CONFIG: configs/initial-read-only-qualification.json
       VETRA_BUDGET_BACKEND: broker
       # Pinned in reviewed source; never accept this through workflow input.
-      VETRA_SOURCE_SHA: 07defa4373f0611bc969785c11fd2b6c3bb0c281
+      VETRA_SOURCE_SHA: e384d85b0778882533feb2203028dd7c2639cc9c
       VETRA_SOURCE_REPOSITORY: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
       VETRA_ENABLE_PUBLICATION: "false"
       VETRA_ENABLE_REMEDIATION: "false"
       VETRA_ENABLE_MERGE: "false"
+      VETRA_QUALIFICATION_MODE: initial-read-only
     steps:
       - name: Checkout the exact approved private source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
-          ref: 07defa4373f0611bc969785c11fd2b6c3bb0c281
+          ref: e384d85b0778882533feb2203028dd7c2639cc9c
           persist-credentials: false
           token: ${{ secrets.VETRA_SOURCE_READ_TOKEN }}
       - name: Establish broker session
