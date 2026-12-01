@@ -49,7 +49,7 @@ jobs:
       VETRA_CONFIG: configs/initial-read-only-qualification.json
       VETRA_BUDGET_BACKEND: broker
       # Pinned in reviewed source; never accept this through workflow input.
-      VETRA_SOURCE_SHA: e384d85b0778882533feb2203028dd7c2639cc9c
+      VETRA_SOURCE_SHA: f714405131fd7b6b7d318a7929bcafc6518ecb34
       VETRA_SOURCE_REPOSITORY: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
       VETRA_ENABLE_PUBLICATION: "false"
       VETRA_ENABLE_REMEDIATION: "false"
@@ -60,13 +60,27 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
-          ref: e384d85b0778882533feb2203028dd7c2639cc9c
+          ref: f714405131fd7b6b7d318a7929bcafc6518ecb34
           persist-credentials: false
           token: ${{ secrets.VETRA_SOURCE_READ_TOKEN }}
       - name: Establish broker session
-        # Keep stdout so GitHub processes ::add-mask:: before later steps.
-        # The broker emits no session value except through the masking command.
-        run: python -c "from vetra.runtime_broker import bootstrap_session; bootstrap_session()" 2>/tmp/vetra-session-error
+        # bootstrap_session emits only fixed diagnostic codes and masks the
+        # session before writing GITHUB_ENV. Do not hide diagnostics in /tmp.
+        run: |
+          python - <<'PY'
+          try:
+              from vetra.runtime_broker import RuntimeBrokerError, bootstrap_session
+          except BaseException:
+              print("::notice title=VETRA runtime diagnostic::BOOTSTRAP_INTERNAL_FAILURE")
+              raise SystemExit(1)
+          try:
+              bootstrap_session()
+          except RuntimeBrokerError:
+              raise SystemExit(1)
+          except BaseException:
+              print("::notice title=VETRA runtime diagnostic::BOOTSTRAP_INTERNAL_FAILURE")
+              raise SystemExit(1)
+          PY
       - name: Execute coordinator without emitting private output
         id: execute
         continue-on-error: true
@@ -83,7 +97,7 @@ jobs:
           else
             run_rc=$install_rc
           fi
-          rm -f /tmp/vetra-session-error /tmp/vetra-install-error /tmp/vetra-run-error
+          rm -f /tmp/vetra-install-error /tmp/vetra-run-error
           exit "$run_rc"
       - name: Return opaque completion status
         if: always()
