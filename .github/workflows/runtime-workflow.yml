@@ -49,7 +49,7 @@ jobs:
       VETRA_CONFIG: configs/initial-read-only-qualification.json
       VETRA_BUDGET_BACKEND: broker
       # Pinned in reviewed source; never accept this through workflow input.
-      VETRA_SOURCE_SHA: 899ce0769e4cc43dbbe4d3059266997e50e9b91a
+      VETRA_SOURCE_SHA: 7d4f775e833d776e7f5f16e1c12b6f6aa60a73da
       VETRA_SOURCE_REPOSITORY: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
       VETRA_ENABLE_PUBLICATION: "false"
       VETRA_ENABLE_REMEDIATION: "false"
@@ -60,7 +60,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ${{ secrets.VETRA_SOURCE_REPOSITORY }}
-          ref: 899ce0769e4cc43dbbe4d3059266997e50e9b91a
+          ref: 7d4f775e833d776e7f5f16e1c12b6f6aa60a73da
           persist-credentials: false
           token: ${{ secrets.VETRA_SOURCE_READ_TOKEN }}
       - name: Establish broker session
