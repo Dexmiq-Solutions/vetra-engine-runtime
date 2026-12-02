@@ -46,7 +46,7 @@ jobs:
       VETRA_ATTEMPT_ID: ${{ inputs.request_id }}
       VETRA_RUNTIME_URL: ${{ vars.VETRA_RUNTIME_URL }}
       VETRA_OIDC_AUDIENCE: ${{ vars.VETRA_OIDC_AUDIENCE }}
-      VETRA_CONFIG: configs/initial-read-only-qualification.json
+      VETRA_CONFIG: configs/automatic-read-only-qualification.json
       VETRA_BUDGET_BACKEND: broker
       # Pinned in reviewed source; never accept this through workflow input.
       VETRA_SOURCE_SHA: ac12aab82add5a4e51da0f321f9082183fc74db0
@@ -54,7 +54,7 @@ jobs:
       VETRA_ENABLE_PUBLICATION: "false"
       VETRA_ENABLE_REMEDIATION: "false"
       VETRA_ENABLE_MERGE: "false"
-      VETRA_QUALIFICATION_MODE: initial-read-only
+      VETRA_QUALIFICATION_MODE: automatic-read-only-qualification
     steps:
       - name: Checkout the exact approved private source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
